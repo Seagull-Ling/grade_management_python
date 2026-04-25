@@ -6,7 +6,10 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5 class="mb-0">成绩管理</h5>
-        <a href="{{ url_for('dashboard.add_score') }}" class="btn btn-primary btn-sm">添加成绩</a>
+        <div class="btn-group">
+            <a href="{{ url_for('dashboard.score_batch_by_class') }}" class="btn btn-outline-primary btn-sm">批量录入成绩</a>
+            <a href="{{ url_for('dashboard.add_score') }}" class="btn btn-primary btn-sm ms-1">添加单条成绩</a>
+        </div>
     </div>
     <div class="card-body">
         <div class="mb-3">
@@ -25,9 +28,9 @@
                     <select name="exam_date" class="form-select">
                         <option value="">所有考试</option>
                         {% for date in exam_dates %}
-                        <option value="{{ date.strftime('%Y-%m-%d') }}" 
-                                {% if current_exam_date and current_exam_date == date %}selected{% endif %}>
-                            {{ date.strftime('%Y-%m-%d') }}
+                        <option value="{{ date.strftime('%Y-%m-%d') if date is not string else date }}" 
+                                {% if current_exam_date and (current_exam_date == date or (current_exam_date is not string and current_exam_date.strftime('%Y-%m-%d') == date)) %}selected{% endif %}>
+                            {{ date.strftime('%Y-%m-%d') if date is not string else date }}
                         </option>
                         {% endfor %}
                     </select>
@@ -56,7 +59,7 @@
                     <tr>
                         <td>{{ student.student_id }}</td>
                         <td>{{ student.name }}</td>
-                        <td>{{ student.class_.name }}</td>
+                        <td>{{ student.class_.name if student.class_ else '未知' }}</td>
                         {% for subject in subjects %}
                         <td>
                             {% set score = score_dict.get((student.id, subject.id)) %}
@@ -131,7 +134,7 @@
         
         {{ render_pagination(pagination, 'dashboard.scores', 
                             class_id=current_class,
-                            exam_date=current_exam_date.strftime('%Y-%m-%d') if current_exam_date else none) }}
+                            exam_date=current_exam_date.strftime('%Y-%m-%d') if current_exam_date and current_exam_date is not string else (current_exam_date if current_exam_date else none)) }}
     </div>
 </div>
 {% endblock %}
@@ -143,7 +146,7 @@ function deleteScore(id) {
         fetch(`/dashboard/score/${id}/delete`, {
             method: 'POST',
             headers: {
-                'X-CSRFToken': '{{ csrf_token() }}'
+                'X-CSRFToken': window.csrf_token
             }
         }).then(response => {
             if (response.ok) {

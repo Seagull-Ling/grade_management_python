@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">查询学生成绩</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">学生姓名或学号</label>
+                <input type="text" name="q" class="form-control" 
+                       placeholder="输入学生姓名或学号进行搜索..."
+                       value="{{ query or '' }}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">选择考试日期</label>
+                <select name="exam_date" class="form-select">
+                    <option value="">选择日期...</option>
+                    {% for date in exam_dates %}
+                    <option value="{{ date }}" {% if selected_exam_date == date %}selected{% endif %}>
+                        {{ date }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary d-block">
+                    🔍 搜索
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if query %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            搜索结果 - "{{ query }}"
+            <span class="badge bg-secondary ms-2">{{ pagination.total }} 条结果</span>
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if pagination.items %}
+        {% for result in pagination.items %}
+        <div class="card mb-3 border-primary">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>{{ result.student.name }}</strong>
+                    <span class="badge bg-light text-primary ms-2">{{ result.student.student_id }}</span>
+                    <span class="badge bg-light text-primary ms-2">{{ result.class.name if result.class else '未知班级' }}</span>
+                </div>
+                <div>
+                    {% if result.total_rank %}
+                    <span class="badge bg-warning text-dark">
+                        🏆 班级排名: 第{{ result.total_rank }}名 / {{ result.class_size }}人
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                {% for subject in subjects %}
+                                <th class="text-center">{{ subject.name }}</th>
+                                {% endfor %}
+                                <th class="text-center bg-info text-white">总分</th>
+                                <th class="text-center bg-info text-white">平均分</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                {% for subject in subjects %}
+                                {% set score = result.scores.get(subject.id) %}
+                                <td class="text-center">
+                                    {% if score is not none %}
+                                    <span class="{% if score >= subject.full_score * 0.6 %}text-success{% else %}text-danger{% endif %}">
+                                        <strong>{{ score }}</strong>
+                                    </span>
+                                    <br>
+                                    <small class="text-muted">满分: {{ subject.full_score }}</small>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                                <td class="text-center bg-light">
+                                    <strong class="text-primary" style="font-size: 1.2em;">{{ result.total }}</strong>
+                                </td>
+                                <td class="text-center bg-light">
+                                    <strong class="text-primary">{{ result.average }}</strong>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer text-end">
+                <a href="{{ url_for('dashboard.score_by_student', student_id=result.student.id) }}" 
+                   class="btn btn-outline-primary btn-sm">
+                    编辑该生成绩
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if pagination.pages > 1 %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center">
+                {% if pagination.has_prev %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('dashboard.search_student', q=query, page=pagination.prev_num, exam_date=selected_exam_date) }}">
+                        上一页
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">上一页</span>
+                </li>
+                {% endif %}
+
+                {% for page in range(1, pagination.pages + 1) %}
+                <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('dashboard.search_student', q=query, page=page, exam_date=selected_exam_date) }}">
+                        {{ page }}
+                    </a>
+                </li>
+                {% endfor %}
+
+                {% if pagination.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="{{ url_for('dashboard.search_student', q=query, page=pagination.next_num, exam_date=selected_exam_date) }}">
+                        下一页
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">下一页</span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <div class="alert alert-warning">
+            没有找到匹配的学生。请检查输入的姓名或学号是否正确。
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    请输入学生姓名或学号进行搜索。支持模糊搜索，例如输入"张"可以搜索所有姓张的学生。
+</div>
+{% endif %}
+{% endblock %}

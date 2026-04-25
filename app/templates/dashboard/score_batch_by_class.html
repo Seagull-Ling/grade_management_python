@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">班级批量录入成绩</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="mb-4">
+            <div class="row align-items-end g-3">
+                <div class="col-auto">
+                    <label class="form-label">选择班级</label>
+                    <select name="class_id" class="form-select" required>
+                        <option value="">请选择班级...</option>
+                        {% for class_ in classes %}
+                        <option value="{{ class_.id }}" {% if selected_class == class_.id %}selected{% endif %}>
+                            {{ class_.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label">选择科目</label>
+                    <select name="subject_id" class="form-select" required>
+                        <option value="">请选择科目...</option>
+                        {% for subject in subjects %}
+                        <option value="{{ subject.id }}" {% if selected_subject == subject.id %}selected{% endif %}>
+                            {{ subject.name }} (满分: {{ subject.full_score }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label">考试日期</label>
+                    <input type="date" name="exam_date" class="form-control" 
+                           value="{{ selected_exam_date or '' }}" required>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">加载学生列表</button>
+                </div>
+            </div>
+        </form>
+
+        {% if students %}
+        <form method="POST">
+            <input type="hidden" name="class_id" value="{{ selected_class }}">
+            <input type="hidden" name="subject_id" value="{{ selected_subject }}">
+            <input type="hidden" name="exam_date" value="{{ selected_exam_date }}">
+
+            <div class="alert alert-info">
+                <strong>提示：</strong> 当前正在录入 
+                {% set selected_class_info = classes|selectattr('id', 'equalto', selected_class)|first %}
+                {% set selected_subject_info = subjects|selectattr('id', 'equalto', selected_subject)|first %}
+                <strong>{{ selected_class_info.name if selected_class_info else '' }}</strong> 班的 
+                <strong>{{ selected_subject_info.name if selected_subject_info else '' }}</strong> 成绩
+                (考试日期: {{ selected_exam_date }})
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 15%;">学号</th>
+                            <th style="width: 20%;">姓名</th>
+                            <th style="width: 25%;">成绩 (满分: {{ selected_subject_info.full_score if selected_subject_info else 100 }})</th>
+                            <th style="width: 20%;">已有成绩</th>
+                            <th style="width: 20%;">快速填充</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td>{{ student.student_id }}</td>
+                            <td>{{ student.name }}</td>
+                            <td>
+                                <input type="number" name="score_{{ student.id }}" 
+                                       class="form-control score-input" 
+                                       min="0" max="{{ selected_subject_info.full_score if selected_subject_info else 100 }}" 
+                                       step="0.5"
+                                       placeholder="输入成绩">
+                            </td>
+                            <td>
+                                {% set existing = existing_scores.get(student.id) %}
+                                {% if existing is not none %}
+                                <span class="badge {% if existing >= (selected_subject_info.full_score if selected_subject_info else 100) * 0.6 %}bg-success{% else %}bg-danger{% endif %}">
+                                    {{ existing }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">无</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-primary" 
+                                            onclick="fillScore({{ student.id }}, {{ selected_subject_info.full_score if selected_subject_info else 100 }})">
+                                        满分
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" 
+                                            onclick="fillScore({{ student.id }}, {{ (selected_subject_info.full_score if selected_subject_info else 100) * 0.6 }})">
+                                        及格
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline-secondary" onclick="fillAllScores(100)">
+                        全部填满分
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="fillAllScores(60)">
+                        全部填及格
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick="clearAllScores()">
+                        清空所有
+                    </button>
+                </div>
+                <button type="submit" class="btn btn-primary">保存所有成绩</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="alert alert-warning">
+            请先选择班级、科目和考试日期，然后点击"加载学生列表"按钮。
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillScore(studentId, score) {
+    const input = document.querySelector(`input[name="score_${studentId}"]`);
+    if (input) {
+        input.value = score;
+    }
+}
+
+function fillAllScores(percent) {
+    const inputs = document.querySelectorAll('.score-input');
+    const fullScore = {{ selected_subject_info.full_score if selected_subject_info else 100 }};
+    const targetScore = (fullScore * percent / 100).toFixed(1);
+    inputs.forEach(input => {
+        if (!input.value) {
+            input.value = targetScore;
+        }
+    });
+}
+
+function clearAllScores() {
+    const inputs = document.querySelectorAll('.score-input');
+    inputs.forEach(input => {
+        input.value = '';
+    });
+}
+</script>
+{% endblock %}
