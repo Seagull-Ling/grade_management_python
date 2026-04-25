@@ -67,10 +67,32 @@ class QueryProxy:
                 self.has_next = page < self.pages
                 self.prev_num = page - 1 if self.has_prev else None
                 self.next_num = page + 1 if self.has_next else None
+            
+            def iter_pages(self, left_edge=2, left_current=2, right_current=3, right_edge=2):
+                pages = []
+                for p in range(1, self.pages + 1):
+                    if p <= left_edge or p > self.pages - right_edge:
+                        pages.append(p)
+                    elif self.page - left_current <= p <= self.page + right_current:
+                        pages.append(p)
+                    elif pages and pages[-1] is not None:
+                        pages.append(None)
+                    elif pages and pages[-1] is None:
+                        continue
+                return pages
         
         return Pagination(page_items, total, page, per_page)
 
+class _QueryDescriptor:
+    def __get__(self, instance, owner):
+        return QueryProxy(owner)
+    
+    def __call__(self, *args, **kwargs):
+        return QueryProxy(self._model_class)
+
 class User:
+    query = _QueryDescriptor()
+    
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
         self.username = kwargs.get('username')
@@ -102,7 +124,7 @@ class User:
         return cls(**data)
     
     @classmethod
-    def query(cls):
+    def query_class(cls):
         return QueryProxy(cls)
     
     @property
@@ -110,6 +132,8 @@ class User:
         return QueryProxy(self.__class__)
 
 class Class:
+    query = _QueryDescriptor()
+    
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
         self.name = kwargs.get('name')
@@ -127,7 +151,7 @@ class Class:
         return cls(**data)
     
     @classmethod
-    def query(cls):
+    def query_class(cls):
         return QueryProxy(cls)
     
     @property
@@ -136,10 +160,11 @@ class Class:
     
     @property
     def students(self):
-        from app.models.student import Student
-        return Student.query().filter_by(class_id=self.id)
+        return Student.query.filter_by(class_id=self.id)
 
 class Student:
+    query = _QueryDescriptor()
+    
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
         self.student_id = kwargs.get('student_id')
@@ -165,7 +190,7 @@ class Student:
         return cls(**data)
     
     @classmethod
-    def query(cls):
+    def query_class(cls):
         return QueryProxy(cls)
     
     @property
@@ -174,15 +199,15 @@ class Student:
     
     @property
     def class_(self):
-        from app.models.class_ import Class
-        return Class.query().get(self.class_id)
+        return Class.query.get(self.class_id)
     
     @property
     def scores(self):
-        from app.models.score import Score
-        return Score.query().filter_by(student_id=self.id)
+        return Score.query.filter_by(student_id=self.id)
 
 class Subject:
+    query = _QueryDescriptor()
+    
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
         self.name = kwargs.get('name')
@@ -195,7 +220,7 @@ class Subject:
         return cls(**data)
     
     @classmethod
-    def query(cls):
+    def query_class(cls):
         return QueryProxy(cls)
     
     @property
@@ -204,10 +229,11 @@ class Subject:
     
     @property
     def scores(self):
-        from app.models.score import Score
-        return Score.query().filter_by(subject_id=self.id)
+        return Score.query.filter_by(subject_id=self.id)
 
 class Score:
+    query = _QueryDescriptor()
+    
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
         self.student_id = kwargs.get('student_id')
@@ -232,7 +258,7 @@ class Score:
         return cls(**data)
     
     @classmethod
-    def query(cls):
+    def query_class(cls):
         return QueryProxy(cls)
     
     @property
@@ -241,13 +267,11 @@ class Score:
     
     @property
     def student(self):
-        from app.models.student import Student
-        return Student.query().get(self.student_id)
+        return Student.query.get(self.student_id)
     
     @property
     def subject(self):
-        from app.models.subject import Subject
-        return Subject.query().get(self.subject_id)
+        return Subject.query.get(self.subject_id)
 
 class db_session:
     @staticmethod
@@ -310,6 +334,6 @@ class db_session:
     
     @staticmethod
     def query(entity):
-        return entity.query()
+        return entity.query
 
 db = db_session()

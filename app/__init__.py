@@ -1,12 +1,14 @@
 from flask import Flask
 from config import config
 
+from app.models.compat import db
+
 login_manager = None
 csrf = None
 
 def load_user(id):
     from app.models.compat import User
-    return User.query().get(int(id))
+    return User.query.get(int(id))
 
 def create_app(config_name='default'):
     global login_manager, csrf
