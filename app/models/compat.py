@@ -4,22 +4,26 @@ from typing import List, Optional, Dict, Any
 from app.data_store import UserModel, ClassModel, StudentModel, SubjectModel, ScoreModel
 
 class QueryProxy:
-    def __init__(self, model_class, filters=None):
+    def __init__(self, model_class, data_model, filters=None):
         self.model_class = model_class
+        self.data_model = data_model
         self.filters = filters or {}
         self._order_by = None
         self._paginated = False
     
+    def __call__(self):
+        return self
+    
     def filter_by(self, **kwargs):
         new_filters = {**self.filters, **kwargs}
-        return QueryProxy(self.model_class, new_filters)
+        return QueryProxy(self.model_class, self.data_model, new_filters)
     
     def order_by(self, *args):
         self._order_by = args
         return self
     
     def all(self):
-        items = self.model_class.filter_by(**self.filters) if self.filters else self.model_class.all()
+        items = self.data_model.filter_by(**self.filters) if self.filters else self.data_model.all()
         return [self.model_class._wrap(item) for item in items]
     
     def first(self):
@@ -27,7 +31,7 @@ class QueryProxy:
         return items[0] if items else None
     
     def get(self, id):
-        item = self.model_class.get_by_id(id)
+        item = self.data_model.get_by_id(id)
         return self.model_class._wrap(item) if item else None
     
     def get_or_404(self, id):
@@ -83,15 +87,35 @@ class QueryProxy:
         
         return Pagination(page_items, total, page, per_page)
 
-class _QueryDescriptor:
+class QueryDescriptor:
     def __get__(self, instance, owner):
-        return QueryProxy(owner)
+        data_model_map = {
+            'User': UserModel,
+            'Class': ClassModel,
+            'Student': StudentModel,
+            'Subject': SubjectModel,
+            'Score': ScoreModel,
+        }
+        data_model = data_model_map.get(owner.__name__)
+        return QueryProxy(owner, data_model)
+
+class AttrDescriptor:
+    def __init__(self, name):
+        self.name = name
     
-    def __call__(self, *args, **kwargs):
-        return QueryProxy(self._model_class)
+    def __get__(self, instance, owner):
+        class Column:
+            def __init__(self, name):
+                self.__name__ = name
+            def asc(self):
+                return self
+            def desc(self):
+                return self
+        return Column(self.name)
 
 class User:
-    query = _QueryDescriptor()
+    query = QueryDescriptor()
+    id = AttrDescriptor('id')
     
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
@@ -122,17 +146,10 @@ class User:
     @classmethod
     def _wrap(cls, data: Dict[str, Any]) -> 'User':
         return cls(**data)
-    
-    @classmethod
-    def query_class(cls):
-        return QueryProxy(cls)
-    
-    @property
-    def query(self):
-        return QueryProxy(self.__class__)
 
 class Class:
-    query = _QueryDescriptor()
+    query = QueryDescriptor()
+    id = AttrDescriptor('id')
     
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
@@ -150,20 +167,13 @@ class Class:
     def _wrap(cls, data: Dict[str, Any]) -> 'Class':
         return cls(**data)
     
-    @classmethod
-    def query_class(cls):
-        return QueryProxy(cls)
-    
-    @property
-    def query(self):
-        return QueryProxy(self.__class__)
-    
     @property
     def students(self):
         return Student.query.filter_by(class_id=self.id)
 
 class Student:
-    query = _QueryDescriptor()
+    query = QueryDescriptor()
+    id = AttrDescriptor('id')
     
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
@@ -189,14 +199,6 @@ class Student:
     def _wrap(cls, data: Dict[str, Any]) -> 'Student':
         return cls(**data)
     
-    @classmethod
-    def query_class(cls):
-        return QueryProxy(cls)
-    
-    @property
-    def query(self):
-        return QueryProxy(self.__class__)
-    
     @property
     def class_(self):
         return Class.query.get(self.class_id)
@@ -206,7 +208,8 @@ class Student:
         return Score.query.filter_by(student_id=self.id)
 
 class Subject:
-    query = _QueryDescriptor()
+    query = QueryDescriptor()
+    id = AttrDescriptor('id')
     
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
@@ -219,20 +222,13 @@ class Subject:
     def _wrap(cls, data: Dict[str, Any]) -> 'Subject':
         return cls(**data)
     
-    @classmethod
-    def query_class(cls):
-        return QueryProxy(cls)
-    
-    @property
-    def query(self):
-        return QueryProxy(self.__class__)
-    
     @property
     def scores(self):
         return Score.query.filter_by(subject_id=self.id)
 
 class Score:
-    query = _QueryDescriptor()
+    query = QueryDescriptor()
+    id = AttrDescriptor('id')
     
     def __init__(self, **kwargs):
         self.id = kwargs.get('id')
@@ -257,14 +253,6 @@ class Score:
     def _wrap(cls, data: Dict[str, Any]) -> 'Score':
         return cls(**data)
     
-    @classmethod
-    def query_class(cls):
-        return QueryProxy(cls)
-    
-    @property
-    def query(self):
-        return QueryProxy(self.__class__)
-    
     @property
     def student(self):
         return Student.query.get(self.student_id)
@@ -274,6 +262,10 @@ class Score:
         return Subject.query.get(self.subject_id)
 
 class db_session:
+    @property
+    def session(self):
+        return self
+    
     @staticmethod
     def add(instance):
         model_map = {
