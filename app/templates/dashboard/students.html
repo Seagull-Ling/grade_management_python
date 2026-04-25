@@ -24,35 +24,51 @@
             </form>
         </div>
         
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>学号</th>
-                    <th>姓名</th>
-                    <th>性别</th>
-                    <th>班级</th>
-                    <th>出生日期</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for student in pagination.items %}
-                <tr>
-                    <td>{{ student.student_id }}</td>
-                    <td>{{ student.name }}</td>
-                    <td>{{ student.gender }}</td>
-                    <td>{{ student.class_.name }}</td>
-                    <td>{{ student.date_of_birth.strftime('%Y-%m-%d') }}</td>
-                    <td>
-                        <a href="{{ url_for('dashboard.edit_student', id=student.id) }}" 
-                           class="btn btn-sm btn-outline-primary">编辑</a>
-                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                onclick="deleteStudent({{ student.id }})">删除</button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>学号</th>
+                        <th>姓名</th>
+                        <th>性别</th>
+                        <th>班级</th>
+                        <th>出生日期</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in pagination.items %}
+                    <tr>
+                        <td>{{ student.student_id }}</td>
+                        <td>{{ student.name }}</td>
+                        <td>{{ student.gender }}</td>
+                        <td>{{ student.class_.name if student.class_ else '未知' }}</td>
+                        <td>
+                            {% if student.date_of_birth %}
+                                {% if student.date_of_birth is string %}
+                                    {{ student.date_of_birth }}
+                                {% else %}
+                                    {{ student.date_of_birth.strftime('%Y-%m-%d') }}
+                                {% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('dashboard.edit_student', id=student.id) }}" 
+                                   class="btn btn-outline-primary">编辑</a>
+                                <a href="{{ url_for('dashboard.score_by_student', student_id=student.id) }}" 
+                                   class="btn btn-outline-success">录入成绩</a>
+                                <button type="button" class="btn btn-outline-danger"
+                                        onclick="deleteStudent({{ student.id }})">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
         
         {{ render_pagination(pagination, 'dashboard.students', class_id=current_class) }}
     </div>
@@ -66,7 +82,7 @@ function deleteStudent(id) {
         fetch(`/dashboard/student/${id}/delete`, {
             method: 'POST',
             headers: {
-                'X-CSRFToken': '{{ csrf_token() }}'
+                'X-CSRFToken': window.csrf_token
             }
         }).then(response => {
             if (response.ok) {
