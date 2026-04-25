@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">成绩统计分析</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-auto">
+                <label class="form-label">选择班级</label>
+                <select name="class_id" class="form-select" required>
+                    <option value="">请选择班级...</option>
+                    {% for class_ in classes %}
+                    <option value="{{ class_.id }}" {% if selected_class == class_.id %}selected{% endif %}>
+                        {{ class_.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">选择考试日期</label>
+                <select name="exam_date" class="form-select" required>
+                    <option value="">请选择考试日期...</option>
+                    {% for date in exam_dates %}
+                    <option value="{{ date }}" {% if selected_exam_date == date %}selected{% endif %}>
+                        {{ date }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-primary d-block">查看统计</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if statistics_data %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            {{ statistics_data.class_info.name }} - 成绩统计
+            <span class="badge bg-secondary ms-2">{{ selected_exam_date }}</span>
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>科目</th>
+                        <th>满分</th>
+                        <th>平均分</th>
+                        <th>最高分</th>
+                        <th>最低分</th>
+                        <th>参考人数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for subj_id, stats in statistics_data.subject_stats.items() %}
+                    <tr>
+                        <td>{{ stats.subject.name }}</td>
+                        <td>{{ stats.subject.full_score }}</td>
+                        <td>
+                            <span class="{% if stats.average >= stats.subject.full_score * 0.6 %}text-success{% else %}text-danger{% endif %}">
+                                <strong>{{ stats.average }}</strong>
+                            </span>
+                        </td>
+                        <td>{{ stats.max }}</td>
+                        <td>{{ stats.min }}</td>
+                        <td>{{ stats.count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">各科目成绩分布</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% for subj_id, stats in statistics_data.subject_stats.items() %}
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">{{ stats.subject.name }}</h6>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="chart_{{ subj_id }}" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">学生成绩排名</h5>
+        <div class="btn-group">
+            <button class="btn btn-sm btn-outline-primary" onclick="sortBy('total')">按总分</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="sortBy('average')">按平均分</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="rankingTable">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 8%;">总分排名</th>
+                        <th style="width: 10%;">学号</th>
+                        <th style="width: 10%;">姓名</th>
+                        {% for subj in statistics_data.subjects_list %}
+                        <th style="width: 7%;">{{ subj.name }}</th>
+                        {% endfor %}
+                        <th style="width: 8%;">总分</th>
+                        <th style="width: 8%;">平均分</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ranking in rankings %}
+                    <tr {% if ranking.total_rank == 1 %}class="table-warning"{% endif %}>
+                        <td>
+                            {% if ranking.total_rank == 1 %}
+                            <span class="badge bg-warning text-dark">🏆 第1名</span>
+                            {% elif ranking.total_rank == 2 %}
+                            <span class="badge bg-secondary">🥈 第2名</span>
+                            {% elif ranking.total_rank == 3 %}
+                            <span class="badge bg-danger">🥉 第3名</span>
+                            {% else %}
+                            <span class="badge bg-primary">第{{ ranking.total_rank }}名</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ ranking.student.student_id }}</td>
+                        <td>{{ ranking.student.name }}</td>
+                        {% for subj in statistics_data.subjects_list %}
+                        <td>
+                            {% set score = ranking.scores.get(subj.id) %}
+                            {% if score is not none %}
+                                {% set rank = ranking.subject_ranks.get(subj.id) %}
+                                <div>{{ score }}</div>
+                                {% if rank %}
+                                <small class="text-muted">#{{ rank }}</small>
+                                {% endif %}
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                        <td><strong>{{ ranking.total }}</strong></td>
+                        <td>{{ ranking.average }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    请选择班级和考试日期，然后点击"查看统计"按钮查看成绩分析。
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if statistics_data %}
+<script>
+{% for subj_id, stats in statistics_data.subject_stats.items() %}
+const ctx_{{ subj_id }} = document.getElementById('chart_{{ subj_id }}').getContext('2d');
+new Chart(ctx_{{ subj_id }}, {
+    type: 'bar',
+    data: {
+        labels: {{ stats.distribution.labels|tojson }},
+        datasets: [{
+            label: '人数',
+            data: {{ stats.distribution.counts|tojson }},
+            backgroundColor: [
+                'rgba(255, 99, 132, 0.7)',
+                'rgba(54, 162, 235, 0.7)',
+                'rgba(255, 206, 86, 0.7)',
+                'rgba(75, 192, 192, 0.7)',
+                'rgba(153, 102, 255, 0.7)',
+                'rgba(255, 159, 64, 0.7)',
+                'rgba(199, 199, 199, 0.7)',
+                'rgba(83, 102, 255, 0.7)',
+                'rgba(255, 99, 71, 0.7)',
+                'rgba(60, 179, 113, 0.7)'
+            ],
+            borderColor: [
+                'rgba(255, 99, 132, 1)',
+                'rgba(54, 162, 235, 1)',
+                'rgba(255, 206, 86, 1)',
+                'rgba(75, 192, 192, 1)',
+                'rgba(153, 102, 255, 1)',
+                'rgba(255, 159, 64, 1)',
+                'rgba(199, 199, 199, 1)',
+                'rgba(83, 102, 255, 1)',
+                'rgba(255, 99, 71, 1)',
+                'rgba(60, 179, 113, 1)'
+            ],
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                display: false
+            },
+            title: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1
+                }
+            }
+        }
+    }
+});
+{% endfor %}
+</script>
+{% endif %}
+{% endblock %}

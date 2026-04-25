@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">成绩预警</h5>
+        <a href="{{ url_for('dashboard.warning_settings') }}" class="btn btn-outline-primary btn-sm">
+            设置及格线
+        </a>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-auto">
+                <label class="form-label">选择班级</label>
+                <select name="class_id" class="form-select" required>
+                    <option value="">请选择班级...</option>
+                    {% for class_ in classes %}
+                    <option value="{{ class_.id }}" {% if selected_class == class_.id %}selected{% endif %}>
+                        {{ class_.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">选择科目 (可选)</label>
+                <select name="subject_id" class="form-select">
+                    <option value="">所有科目</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.id }}" {% if selected_subject == subject.id %}selected{% endif %}>
+                        {{ subject.name }} (及格线: {{ pass_scores.get(subject.id, 60) }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">选择考试日期</label>
+                <select name="exam_date" class="form-select" required>
+                    <option value="">请选择考试日期...</option>
+                    {% for date in exam_dates %}
+                    <option value="{{ date }}" {% if selected_exam_date == date %}selected{% endif %}>
+                        {{ date }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label">&nbsp;</label>
+                <button type="submit" class="btn btn-danger d-block">
+                    🔍 筛选不及格学生
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if failing_students is not none %}
+<div class="card">
+    <div class="card-header bg-danger text-white">
+        <h5 class="mb-0">
+            ⚠️ 不及格学生名单
+            <span class="badge bg-light text-danger ms-2">{{ failing_students|length }} 人</span>
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if failing_students %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 8%;">学号</th>
+                        <th style="width: 10%;">姓名</th>
+                        <th style="width: 10%;">班级</th>
+                        <th style="width: 8%;">不及格科目数</th>
+                        <th style="width: 64%;">不及格科目详情</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in failing_students %}
+                    <tr class="table-danger">
+                        <td>{{ item.student.student_id }}</td>
+                        <td>{{ item.student.name }}</td>
+                        <td>{{ item.class.name if item.class else '未知' }}</td>
+                        <td>
+                            <span class="badge bg-danger">{{ item.failure_count }} 科</span>
+                        </td>
+                        <td>
+                            {% for failure in item.failures %}
+                            <span class="badge bg-danger me-1 mb-1">
+                                {{ failure.subject.name }}: {{ failure.score }} / {{ failure.subject.full_score }}
+                                <small>(及格线: {{ failure.pass_score }})</small>
+                            </span>
+                            {% endfor %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="alert alert-warning mt-3">
+            <strong>统计信息：</strong>
+            <ul class="mb-0 mt-2">
+                <li>不及格学生人数：<strong>{{ failing_students|length }}</strong> 人</li>
+                <li>不及格科目最多的学生：
+                    {% set max_fail = failing_students|map(attribute='failure_count')|max %}
+                    <strong>{{ failing_students|selectattr('failure_count', 'equalto', max_fail)|map(attribute='student.name')|join(', ') }}</strong>
+                    ({{ max_fail }} 科)
+                </li>
+            </ul>
+        </div>
+        {% else %}
+        <div class="alert alert-success">
+            ✅ 恭喜！该班级在此次考试中没有不及格的学生。
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">
+    请选择班级、科目（可选）和考试日期，然后点击"筛选不及格学生"按钮查看成绩预警信息。
+</div>
+{% endif %}
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">当前及格线设置</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% for subject in subjects %}
+            <div class="col-md-3 col-sm-6 mb-2">
+                <div class="card">
+                    <div class="card-body text-center py-2">
+                        <h6 class="card-title mb-1">{{ subject.name }}</h6>
+                        <p class="card-text">
+                            满分: <strong>{{ subject.full_score }}</strong> | 
+                            及格线: <strong class="text-danger">{{ pass_scores.get(subject.id, 60) }}</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
