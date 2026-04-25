@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">学生成绩录入 - {{ student.name }}</h5>
+        <div>
+            <span class="badge bg-secondary">{{ class_.name if class_ else '未知班级' }}</span>
+            <a href="{{ url_for('dashboard.students') }}" class="btn btn-secondary btn-sm ms-2">返回学生列表</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <p><strong>学号：</strong>{{ student.student_id }}</p>
+                <p><strong>姓名：</strong>{{ student.name }}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>性别：</strong>{{ student.gender }}</p>
+                <p><strong>班级：</strong>{{ class_.name if class_ else '未知' }}</p>
+            </div>
+        </div>
+
+        <form method="GET" class="mb-4">
+            <div class="row align-items-end">
+                <div class="col-auto">
+                    <label class="form-label">选择考试日期</label>
+                    <select name="exam_date" class="form-select" onchange="this.form.submit()">
+                        <option value="">选择日期...</option>
+                        {% for date in exam_dates %}
+                        <option value="{{ date }}" {% if current_exam_date == date %}selected{% endif %}>
+                            {{ date }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </form>
+
+        <form method="POST">
+            <div class="mb-3">
+                <label class="form-label">考试日期 <span class="text-danger">*</span></label>
+                <input type="date" name="exam_date" class="form-control" 
+                       value="{{ current_exam_date or '' }}" required>
+                <div class="form-text">选择或输入考试日期，然后录入各科成绩</div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 30%;">科目</th>
+                            <th style="width: 20%;">满分</th>
+                            <th style="width: 30%;">成绩</th>
+                            <th style="width: 20%;">已有成绩</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for subject in subjects %}
+                        <tr>
+                            <td>{{ subject.name }}</td>
+                            <td>{{ subject.full_score }}</td>
+                            <td>
+                                <input type="number" name="score_{{ subject.id }}" 
+                                       class="form-control" 
+                                       min="0" max="{{ subject.full_score }}" step="0.5"
+                                       placeholder="输入成绩">
+                            </td>
+                            <td>
+                                {% set existing = existing_scores.get(subject.id) %}
+                                {% if existing is not none %}
+                                <span class="badge {% if existing >= subject.full_score * 0.6 %}bg-success{% else %}bg-danger{% endif %}">
+                                    {{ existing }}
+                                </span>
+                                {% else %}
+                                <span class="text-muted">无</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary">保存成绩</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

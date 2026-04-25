@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">及格线设置</h5>
+        <a href="{{ url_for('dashboard.warning') }}" class="btn btn-outline-secondary btn-sm">
+            返回成绩预警
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info">
+            <strong>说明：</strong> 设置各科目及格线后，系统将根据此设置筛选不及格学生。及格线必须小于等于满分。
+        </div>
+
+        <form method="POST">
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 20%;">科目</th>
+                            <th style="width: 20%;">满分</th>
+                            <th style="width: 30%;">及格线</th>
+                            <th style="width: 30%;">建议及格线 (满分的60%)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for subject in subjects %}
+                        {% set suggested_pass = (subject.full_score * 0.6)|int %}
+                        <tr>
+                            <td><strong>{{ subject.name }}</strong></td>
+                            <td>{{ subject.full_score }}</td>
+                            <td>
+                                <div class="input-group">
+                                    <input type="number" name="pass_score_{{ subject.id }}" 
+                                           class="form-control" 
+                                           min="0" max="{{ subject.full_score }}"
+                                           value="{{ pass_scores.get(subject.id, suggested_pass) }}"
+                                           required>
+                                    <span class="input-group-text">分</span>
+                                </div>
+                                {% if pass_scores.get(subject.id, suggested_pass) < suggested_pass %}
+                                <small class="text-warning">⚠️ 当前及格线低于建议值</small>
+                                {% elif pass_scores.get(subject.id, suggested_pass) > suggested_pass %}
+                                <small class="text-info">ℹ️ 当前及格线高于建议值</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-outline-primary btn-sm"
+                                        onclick="document.querySelector('input[name=\"pass_score_{{ subject.id }}\"]').value = {{ suggested_pass }}">
+                                    使用建议值 ({{ suggested_pass }}分)
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary" onclick="useAllSuggested()">
+                    全部使用建议值
+                </button>
+                <button type="submit" class="btn btn-primary">保存设置</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function useAllSuggested() {
+    {% for subject in subjects %}
+    document.querySelector('input[name="pass_score_{{ subject.id }}"]').value = {{ (subject.full_score * 0.6)|int }};
+    {% endfor %}
+}
+</script>
+{% endblock %}

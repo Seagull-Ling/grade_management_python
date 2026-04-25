@@ -24,8 +24,18 @@
                 <tr>
                     <td>{{ class_.name }}</td>
                     <td>{{ class_.grade }}</td>
-                    <td>{{ class_.students.count() }}</td>
-                    <td>{{ class_.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td>{{ class_.students.count() if class_.students else 0 }}</td>
+                    <td>
+                        {% if class_.created_at %}
+                            {% if class_.created_at is string %}
+                                {{ class_.created_at[:10] }}
+                            {% else %}
+                                {{ class_.created_at.strftime('%Y-%m-%d') }}
+                            {% endif %}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
                     <td>
                         <a href="{{ url_for('dashboard.edit_class', id=class_.id) }}" 
                            class="btn btn-sm btn-outline-primary">编辑</a>
